@@ -3,7 +3,7 @@ import axios from 'axios';
 
 export const TicketsContext = createContext();
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/tickets';
+const API_URL = import.meta.env.VITE_API_URL || 'https://proyectosotfware.onrender.com/api/tickets';
 
 const initialState = {
   tickets: [],
@@ -11,13 +11,12 @@ const initialState = {
   error: null
 };
 
-// Reducer para gestión predecible del estado global
 function ticketsReducer(state, action) {
   switch (action.type) {
     case 'FETCH_INIT':
       return { ...state, loading: true, error: null };
     case 'FETCH_SUCCESS':
-      return { ...state, loading: false, tickets: action.payload };
+      return { ...state, loading: false, tickets: Array.isArray(action.payload) ? action.payload : [] };
     case 'ADD_TICKET':
       return { ...state, tickets: [action.payload, ...state.tickets] };
     case 'UPDATE_TICKET':
@@ -31,7 +30,7 @@ function ticketsReducer(state, action) {
         tickets: state.tickets.filter(t => t.id !== action.payload)
       };
     case 'FETCH_ERROR':
-      return { ...state, loading: false, error: action.payload };
+      return { ...state, loading: false, error: String(action.payload) };
     default:
       return state;
   }
@@ -40,17 +39,17 @@ function ticketsReducer(state, action) {
 export const TicketsProvider = ({ children }) => {
   const [state, dispatch] = useReducer(ticketsReducer, initialState);
 
-  // Cargar tickets al iniciar la aplicación con useEffect y Axios
   const obtenerTickets = async () => {
     dispatch({ type: 'FETCH_INIT' });
     try {
       const response = await axios.get(API_URL);
       dispatch({ type: 'FETCH_SUCCESS', payload: response.data.data });
     } catch (err) {
-      dispatch({
-        type: 'FETCH_ERROR',
-        payload: err.response?.data?.error || 'Error al conectar con el servidor'
-      });
+      const msg =
+        typeof err.response?.data?.error === 'string'
+          ? err.response.data.error
+          : err.message || 'Error al conectar con el servidor';
+      dispatch({ type: 'FETCH_ERROR', payload: msg });
     }
   };
 
